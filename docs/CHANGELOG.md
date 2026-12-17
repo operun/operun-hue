@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
 ### Added
 - Menu bar app that recalls Hue scenes and smart scenes and turns rooms and zones off, from a list in `~/.config/operun-hue/config.json`
 - Several bridges, for example office and home: the menu shows the items of the bridges that answer on the current network, grouped by room or zone
