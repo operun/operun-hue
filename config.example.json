@@ -1,0 +1,29 @@
+{
+  "bridges": [
+    {
+      "name": "Office",
+      "id": "001788FFFE000001",
+      "host": "001788000001.local",
+      "appKey": "written-by-pair-bridge",
+      "certSHA256": "written-by-pair-bridge",
+      "items": [
+        { "room": "Office", "scene": "Concentrate" },
+        { "room": "Office", "scene": "Relax", "label": "Evening" },
+        { "room": "Office", "off": true },
+        { "room": "Meeting room", "scene": "Bright" },
+        { "room": "Meeting room", "off": true }
+      ]
+    },
+    {
+      "name": "Home",
+      "id": "001788FFFE000002",
+      "host": "001788000002.local",
+      "appKey": "written-by-pair-bridge",
+      "certSHA256": "written-by-pair-bridge",
+      "items": [
+        { "room": "Living room", "scene": "Natural light" },
+        { "room": "Living room", "off": true }
+      ]
+    }
+  ]
+}

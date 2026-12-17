@@ -1,0 +1,192 @@
+#!/bin/bash
+set -e
+
+cd "$(dirname "$0")/.."
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+PLIST="Info.plist"
+CHANGELOG_FILE="docs/CHANGELOG.md"
+
+confirm() {
+    local prompt="$1"
+    local default="${2:-Y}"
+    local prompt_suffix
+
+    if [ "$default" == "Y" ]; then
+        prompt_suffix="[Y/n]"
+    else
+        prompt_suffix="[y/N]"
+    fi
+
+    while true; do
+        read -r -p "$prompt $prompt_suffix: " choice
+        if [ -z "$choice" ]; then
+            choice="$default"
+        fi
+        case "$choice" in
+            y|Y ) echo "yes"; return;;
+            n|N ) echo "no"; return;;
+            * ) echo "Please answer y or n." >&2;;
+        esac
+    done
+}
+
+is_version() {
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+}
+
+echo ""
+echo -e "${CYAN}${BOLD}==========================================="
+echo -e "   operun Hue Release Script"
+echo -e "===========================================${NC}"
+echo ""
+
+CURRENT_BRANCH=$(git branch --show-current)
+if [ "$CURRENT_BRANCH" != "main" ]; then
+    echo -e "${RED}ERROR: You are on branch '$CURRENT_BRANCH'. Please switch to 'main' first.${NC}"
+    exit 1
+fi
+
+git update-index -q --refresh
+if ! git diff-index --quiet HEAD --; then
+    echo -e "${YELLOW}WARNING: You have uncommitted changes:${NC}"
+    git status --short
+    echo ""
+    if [ "$(confirm "Commit all changes before release?")" == "yes" ]; then
+        read -r -p "Commit message: " COMMIT_MSG
+        git add -A
+        git commit -m "$COMMIT_MSG"
+    else
+        echo -e "${RED}Aborted. Please commit or stash your changes first.${NC}"
+        exit 1
+    fi
+fi
+
+if ! grep -qx '## \[Unreleased\]' "$CHANGELOG_FILE"; then
+    echo -e "${RED}ERROR: No '## [Unreleased]' section in $CHANGELOG_FILE.${NC}"
+    exit 1
+fi
+
+CURRENT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+if ! is_version "$CURRENT_VERSION"; then
+    echo -e "${RED}ERROR: The version '$CURRENT_VERSION' in $PLIST is not of the form X.Y.Z.${NC}"
+    exit 1
+fi
+echo -e "Current version: ${BOLD}$CURRENT_VERSION${NC}"
+echo ""
+
+IFS=. read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
+NEXT_PATCH="$MAJOR.$MINOR.$((PATCH + 1))"
+NEXT_MINOR="$MAJOR.$((MINOR + 1)).0"
+NEXT_MAJOR="$((MAJOR + 1)).0.0"
+
+echo "Choose version bump:"
+echo "  1) patch  → $NEXT_PATCH"
+echo "  2) minor  → $NEXT_MINOR"
+echo "  3) major  → $NEXT_MAJOR"
+echo "  4) custom"
+echo ""
+
+read -r -p "Selection [1]: " VERSION_CHOICE
+VERSION_CHOICE=${VERSION_CHOICE:-1}
+
+case "$VERSION_CHOICE" in
+    1) NEW_VERSION="$NEXT_PATCH";;
+    2) NEW_VERSION="$NEXT_MINOR";;
+    3) NEW_VERSION="$NEXT_MAJOR";;
+    4) read -r -p "Enter custom version: " NEW_VERSION;;
+    *)
+        echo -e "${RED}Invalid choice. Aborted.${NC}"
+        exit 1
+        ;;
+esac
+
+if ! is_version "$NEW_VERSION"; then
+    echo -e "${RED}'$NEW_VERSION' is not a version of the form X.Y.Z. Aborted.${NC}"
+    exit 1
+fi
+
+if git rev-parse -q --verify "refs/tags/v$NEW_VERSION" > /dev/null; then
+    echo -e "${RED}Tag v$NEW_VERSION already exists. Aborted.${NC}"
+    exit 1
+fi
+
+echo ""
+UNRELEASED_CONTENT=$(awk '$0 == "## [Unreleased]" {f=1; next} /^## \[/ {if (f) exit} f' "$CHANGELOG_FILE")
+if [ -z "$(echo "$UNRELEASED_CONTENT" | tr -d '[:space:]')" ]; then
+    echo -e "${YELLOW}⚠ The [Unreleased] section in $CHANGELOG_FILE is empty.${NC}"
+    if [ "$(confirm "Continue without changelog entries?" "N")" != "yes" ]; then
+        echo -e "${RED}Aborted. Add your changelog entries under [Unreleased] first.${NC}"
+        exit 1
+    fi
+else
+    echo -e "These [Unreleased] entries will be released as ${BOLD}$NEW_VERSION${NC}:"
+    echo "$UNRELEASED_CONTENT"
+fi
+
+echo ""
+echo -e "Releasing version: ${GREEN}${BOLD}$NEW_VERSION${NC}"
+if [ "$(confirm "Continue?")" != "yes" ]; then
+    echo "Aborted."
+    exit 1
+fi
+
+echo ""
+echo -e "${BOLD}--- Step 1: Build check ---${NC}"
+bin/build
+echo -e "${GREEN}✔ Build succeeded${NC}"
+
+echo ""
+echo -e "${BOLD}--- Step 2: Update changelog ---${NC}"
+RELEASE_DATE=$(date +%Y-%m-%d)
+awk -v ver="$NEW_VERSION" -v date="$RELEASE_DATE" '
+    !done && $0 == "## [Unreleased]" {
+        print "## [Unreleased]"
+        print ""
+        print "## [" ver "] - " date
+        done=1
+        next
+    }
+    { print }
+' "$CHANGELOG_FILE" > "$CHANGELOG_FILE.tmp" && mv "$CHANGELOG_FILE.tmp" "$CHANGELOG_FILE"
+echo -e "${GREEN}✔ Changelog updated: [Unreleased] → [$NEW_VERSION] - $RELEASE_DATE${NC}"
+
+echo ""
+echo -e "${BOLD}--- Step 3: Update version in $PLIST ---${NC}"
+/usr/libexec/PlistBuddy \
+    -c "Set :CFBundleShortVersionString $NEW_VERSION" \
+    -c "Set :CFBundleVersion $NEW_VERSION" \
+    "$PLIST"
+echo -e "${GREEN}✔ Version updated to $NEW_VERSION${NC}"
+
+echo ""
+echo -e "${BOLD}--- Step 4: Commit release ---${NC}"
+git add "$PLIST" "$CHANGELOG_FILE"
+git commit -m "Release v$NEW_VERSION"
+echo -e "${GREEN}✔ Committed: Release v$NEW_VERSION${NC}"
+
+echo ""
+echo -e "${BOLD}--- Step 5: Create & push tag ---${NC}"
+git tag "v$NEW_VERSION"
+echo -e "${GREEN}✔ Tag v$NEW_VERSION created${NC}"
+
+if [ "$(confirm "Push commit and tag to origin/main?")" == "yes" ]; then
+    git push --atomic origin main "v$NEW_VERSION"
+    REPO=$(git remote get-url origin | sed -E 's#.*github\.com[:/]##; s#\.git$##')
+    echo ""
+    echo -e "${GREEN}${BOLD}✔ Release v$NEW_VERSION pushed. GitHub Actions builds the DMG now.${NC}"
+    echo "   → https://github.com/$REPO/actions"
+    echo "   → https://github.com/$REPO/releases"
+else
+    echo ""
+    echo -e "${YELLOW}Tag created locally but not pushed. Run manually:${NC}"
+    echo "  git push --atomic origin main v$NEW_VERSION"
+fi
+
+echo ""

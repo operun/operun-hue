@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    "" | --dmg) ;;
+    *) echo "usage: bin/build [--dmg]" >&2; exit 1 ;;
+esac
+
+cd "$(dirname "$0")/.."
+
+app="build/operun Hue.app"
+
+rm -rf build
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Info.plist "$app/Contents/"
+swift Icon/make-icon.swift build/AppIcon.iconset
+iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" build/AppIcon.iconset
+swiftc -O -parse-as-library -target arm64-apple-macos14.0 -o "$app/Contents/MacOS/OperunHue" Sources/*.swift
+codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
+
+echo "Built $app"
+
+if [ "${1:-}" = "--dmg" ]; then
+    version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
+    dmg="build/operun-hue-$version.dmg"
+    mkdir build/dmg
+    ditto "$app" "build/dmg/operun Hue.app"
+    cp DMG/README.txt build/dmg/
+    ln -s /Applications build/dmg/Applications
+    hdiutil create -quiet -volname "operun Hue" -srcfolder build/dmg -format UDZO "$dmg"
+    echo "Built $dmg"
+fi
