@@ -126,6 +126,6 @@ Collect the changes under `## [Unreleased]` in [docs/CHANGELOG.md](docs/CHANGELO
 bin/release
 ```
 
-The script asks for the next version (patch, minor, major or custom) and builds the app as a check. It then turns `[Unreleased]` into the new version with today's date, sets the version in `Info.plist`, commits "Release vX.Y.Z" and tags `vX.Y.Z`. After asking, it pushes both.
+The script asks for the next version (minor by default, or patch, major or custom) and builds the app as a check. It then turns `[Unreleased]` into the new version with today's date, sets the version in `Info.plist`, commits "Release vX.Y.Z" and tags `vX.Y.Z`. After asking, it pushes both.
 
 The tag starts [.github/workflows/release.yml](.github/workflows/release.yml). It builds the DMG on a macOS runner and publishes a GitHub release with the DMG, using the version's changelog section as release notes. The workflow stops if the tag and the version in `Info.plist` differ.

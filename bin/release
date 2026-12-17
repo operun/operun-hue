@@ -93,8 +93,8 @@ echo "  3) major  → $NEXT_MAJOR"
 echo "  4) custom"
 echo ""
 
-read -r -p "Selection [1]: " VERSION_CHOICE
-VERSION_CHOICE=${VERSION_CHOICE:-1}
+read -r -p "Selection [2]: " VERSION_CHOICE
+VERSION_CHOICE=${VERSION_CHOICE:-2}
 
 case "$VERSION_CHOICE" in
     1) NEW_VERSION="$NEXT_PATCH";;
