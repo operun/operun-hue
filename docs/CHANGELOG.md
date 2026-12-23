@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- MIT license
+
+### Changed
+- The app icon shows a hand-drawn light bulb from Doodle Icons on operun magenta
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

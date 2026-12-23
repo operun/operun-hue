@@ -24,7 +24,7 @@ macOS 14 or later on Apple Silicon and a square Hue bridge (v2); the round v1 br
 
 ## Download
 
-Releases are on the [releases page](https://github.com/operun/operun-hue/releases) of the private repository, for members of the operun organization. With the GitHub CLI:
+Download the DMG of the latest version from the [releases page](https://github.com/operun/operun-hue/releases), or with the GitHub CLI:
 
 ```
 gh release download -R operun/operun-hue --pattern '*.dmg'
@@ -129,3 +129,9 @@ bin/release
 The script asks for the next version (minor by default, or patch, major or custom) and builds the app as a check. It then turns `[Unreleased]` into the new version with today's date, sets the version in `Info.plist`, commits "Release vX.Y.Z" and tags `vX.Y.Z`. After asking, it pushes both.
 
 The tag starts [.github/workflows/release.yml](.github/workflows/release.yml). It builds the DMG on a macOS runner and publishes a GitHub release with the DMG, using the version's changelog section as release notes. The workflow stops if the tag and the version in `Info.plist` differ.
+
+## License
+
+operun Hue is released under the [MIT License](LICENSE). The light bulb of the app icon, `Icon/bulb.svg`, is from [Doodle Icons](https://khushmeen.com/icons.html) by Khushmeen Sidhu, released under CC0.
+
+It is an independent project, not affiliated with or endorsed by Signify or Philips. "Philips Hue" and "Hue" are trademarks of their respective owners.
